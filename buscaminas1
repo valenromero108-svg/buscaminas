@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Buscaminas</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #222;
+            color: white;
+            text-align: center;
+        }
+
+        h1 {
+            margin-top: 20px;
+        }
+
+        #tablero {
+            display: grid;
+            grid-template-columns: repeat(10, 35px);
+            grid-template-rows: repeat(10, 35px);
+            gap: 2px;
+            justify-content: center;
+            margin: 20px auto;
+        }
+
+        .celda {
+            width: 35px;
+            height: 35px;
+            background: #777;
+            border: 2px outset #aaa;
+            font-weight: bold;
+            font-size: 20px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .celda.revelada {
+            background: #ccc;
+            color: black;
+            border: 1px solid #999;
+            cursor: default;
+        }
+
+        .mina {
+            background: red !important;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>💣 Buscaminas</h1>
+
+    <p>Minas: <span id="minas">15</span></p>
+
+    <button onclick="iniciarJuego()">Nuevo juego</button>
+
+    <div id="tablero"></div>
+
+    <script>
+
+        const FILAS = 10;
+        const COLUMNAS = 10;
+        const CANTIDAD_MINAS = 15;
+
+        let tablero = [];
+        let juegoTerminado = false;
+
+        function iniciarJuego() {
+
+            juegoTerminado = false;
+            tablero = [];
+
+            const contenedor = document.getElementById("tablero");
+            contenedor.innerHTML = "";
+
+            // Crear tablero vacío
+            for (let fila = 0; fila < FILAS; fila++) {
+
+                tablero[fila] = [];
+
+                for (let columna = 0; columna < COLUMNAS; columna++) {
+
+                    tablero[fila][columna] = {
+                        mina: false,
+                        revelada: false,
+                        minasAlrededor: 0
+                    };
+                }
+            }
+
+            // Colocar minas
+            let minasColocadas = 0;
+
+            while (minasColocadas < CANTIDAD_MINAS) {
+
+                let fila = Math.floor(Math.random() * FILAS);
+                let columna = Math.floor(Math.random() * COLUMNAS);
+
+                if (!tablero[fila][columna].mina) {
+
+                    tablero[fila][columna].mina = true;
+                    minasColocadas++;
+                }
+            }
+
+            // Calcular minas alrededor
+            for (let fila = 0; fila < FILAS; fila++) {
+
+                for (let columna = 0; columna < COLUMNAS; columna++) {
+
+                    if (!tablero[fila][columna].mina) {
+
+                        tablero[fila][columna].minasAlrededor =
+                            contarMinas(fila, columna);
+                    }
+                }
+            }
+
+            // Crear botones
+            for (let fila = 0; fila < FILAS; fila++) {
+
+                for (let columna = 0; columna < COLUMNAS; columna++) {
+
+                    const celda = document.createElement("div");
+
+                    celda.classList.add("celda");
+
+                    celda.addEventListener("click", function() {
+                        descubrir(fila, columna);
+                    });
+
+                    contenedor.appendChild(celda);
+                }
+            }
+        }
+
+        function contarMinas(fila, columna) {
+
+            let cantidad = 0;
+
+            for (let f = -1; f <= 1; f++) {
+
+                for (let c = -1; c <= 1; c++) {
+
+                    if (f === 0 && c === 0) continue;
+
+                    const nuevaFila = fila + f;
+                    const nuevaColumna = columna + c;
+
+                    if (
+                        nuevaFila >= 0 &&
+                        nuevaFila < FILAS &&
+                        nuevaColumna >= 0 &&
+                        nuevaColumna < COLUMNAS
+                    ) {
+
+                        if (tablero[nuevaFila][nuevaColumna].mina) {
+                            cantidad++;
+                        }
+                    }
+                }
+            }
+
+            return cantidad;
+        }
+
+        function descubrir(fila, columna) {
+
+            if (juegoTerminado) return;
+
+            const celda = tablero[fila][columna];
+
+            if (celda.revelada) return;
+
+            celda.revelada = true;
+
+            const indice = fila * COLUMNAS + columna;
+            const elemento = document.getElementById("tablero").children[indice];
+
+            elemento.classList.add("revelada");
+
+            // Si tocó una mina
+            if (celda.mina) {
+
+                elemento.textContent = "💣";
+                elemento.classList.add("mina");
+
+                perder();
+
+                return;
+            }
+
+            // Mostrar número
+            if (celda.minasAlrededor > 0) {
+
+                elemento.textContent = celda.minasAlrededor;
+
+            } else {
+
+                // Si no hay minas alrededor,
+                // descubrir las celdas vecinas
+                for (let f = -1; f <= 1; f++) {
+
+                    for (let c = -1; c <= 1; c++) {
+
+                        const nuevaFila = fila + f;
+                        const nuevaColumna = columna + c;
+
+                        if (
+                            nuevaFila >= 0 &&
+                            nuevaFila < FILAS &&
+                            nuevaColumna >= 0 &&
+                            nuevaColumna < COLUMNAS
+                        ) {
+
+                            if (
+                                !tablero[nuevaFila][nuevaColumna].revelada
+                            ) {
+
+                                descubrir(nuevaFila, nuevaColumna);
+                            }
+                        }
+                    }
+                }
+            }
+
+            comprobarVictoria();
+        }
+
+        function perder() {
+
+            juegoTerminado = true;
+
+            // Mostrar todas las minas
+            for (let fila = 0; fila < FILAS; fila++) {
+
+                for (let columna = 0; columna < COLUMNAS; columna++) {
+
+                    if (tablero[fila][columna].mina) {
+
+                        const indice = fila * COLUMNAS + columna;
+                        const elemento =
+                            document.getElementById("tablero").children[indice];
+
+                        elemento.textContent = "💣";
+                        elemento.classList.add("mina");
+                    }
+                }
+            }
+
+            setTimeout(() => {
+                alert("💥 ¡Perdiste!");
+            }, 100);
+        }
+
+        function comprobarVictoria() {
+
+            let celdasSinMinas = 0;
+
+            for (let fila = 0; fila < FILAS; fila++) {
+
+                for (let columna = 0; columna < COLUMNAS; columna++) {
+
+                    if (
+                        !tablero[fila][columna].mina &&
+                        !tablero[fila][columna].revelada
+                    ) {
+
+                        celdasSinMinas++;
+                    }
+                }
+            }
+
+            if (celdasSinMinas === 0) {
+
+                juegoTerminado = true;
+
+                setTimeout(() => {
+                    alert("🎉 ¡Ganaste!");
+                }, 100);
+            }
+        }
+
+        iniciarJuego();
+
+    </script>
+
+</body>
+</html>
